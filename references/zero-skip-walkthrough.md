@@ -31,7 +31,14 @@ For any unconventional construct (bit hacks, `unsafe` blocks, inline assembly, p
 3. **Preconditions and Invariants**: Exact conditions that must hold for soundness.
 4. **Failure Modes and Evidence Basis**: What breaks if altered or if invariants fail. Explicitly distinguish **verified evidence** (specs, comments, git history, compiler rules) from **inferred rationale** (deduced from static/dynamic analysis).
 
-## 3. Verified Reference and Citation Policy
+## 3. Notation Fidelity (Global — SKILL.md §2.7)
+
+Every mathematical or formal expression in walkthrough prose must use true notation, never ASCII approximations:
+- Math via LaTeX/KaTeX (`$...$`): `$O(n \log n)$`, `$2^{32} - 1$`, `$x \leq y$`, `$\texttt{base} + \texttt{offset}$` — never `O(n log n)`, `2^32 - 1`, `x <= y`, `a*b`.
+- Exact source constructs stay inline code (identifiers, hex literals, assembly mnemonics); derived mathematical claims become math.
+- KaTeX-compatible subset and table-escaping rules per `references/latex-integration.md` Section 3.
+
+## 4. Verified Reference and Citation Policy
 
 - **Mandatory Verification**: Verify exact title, author/standards body, venue/domain, version/date, and DOI/RFC/URL before citing. Never fabricate or guess citations.
 - **Permitted Sources**:

@@ -9,13 +9,16 @@ Check available rendering tools first:
 ```bash
 command -v drawio || command -v draw.io
 command -v mmdc
+command -v pdflatex || command -v lualatex
+command -v dvisvgm
 command -v python3
 ```
 
 Selection policy:
 - **Draw.io (`drawio` / `draw.io` CLI with `.drawio` XML)**: Preferred for dense graphs, strict orthogonal routing with manual waypoints, exact UML 2.5.1 arrowheads/shapes, and all low-level memory/register bitfield diagrams.
 - **Mermaid (`mmdc` CLI with `.mmd`)**: Acceptable for clean hierarchical, sequence, or state diagrams when `drawio` is unavailable or when Mermaid with `elk` orthogonal layout passes validation with zero defects.
-- If neither CLI is installed, report the missing tool explicitly rather than emitting an unvalidated diagram.
+- **TikZ/LaTeX (`pdflatex` + `dvisvgm`)**: Acceptable only for math-centric diagrams (formulas, bitfield arithmetic, or address equations inside nodes) or when neither `drawio` nor `mmdc` is installed. Follow `references/latex-integration.md` Section 4; TikZ output passes the identical validation gate below.
+- If no applicable CLI is installed, report the missing tool explicitly rather than emitting an unvalidated diagram.
 
 ## 2. Strict Monochrome Configuration Templates
 
@@ -94,7 +97,7 @@ python3 scripts/validate_diagram.py diagram.svg
 python3 scripts/validate_diagram.py diagram.drawio
 ```
 
-Then visually inspect the rendered `.png` against all 7 zero-tolerance criteria:
+Then visually inspect the rendered `.png` against all 8 zero-tolerance criteria:
 
 1. **No Same-Direction Overlapping Lines**: Parallel edges maintain visible separation (`>= 12px`–`16px`).
 2. **No Overlapping Boxes**: Zero sibling bounding-box intersections (`>= 24px` clearance); containers enclose children cleanly.
@@ -103,6 +106,7 @@ Then visually inspect the rendered `.png` against all 7 zero-tolerance criteria:
 5. **No Occluded Elements**: Zero arrowheads, labels, stereotypes, multiplicities, or hex offsets covered by lines or borders.
 6. **Pure Technical Content**: Zero prose explanations, UML Note boxes, or emoticons inside the diagram.
 7. **Strict Monochrome Sharpness**: Strictly `#000000` on `#FFFFFF`, crisp text, zero clipped margins.
+8. **True Notation (Zero ASCII Math, Global — SKILL.md §2.7)**: Every mathematical or formal expression in labels, guards, multiplicities, and offset text uses true notation — KaTeX math where the renderer supports it, otherwise the exact Unicode symbol (`≤`, `⊕`, `×`, `«...»`, `⊆`); zero ASCII pseudo-math (`a*b`, `x <= y`, `2^n`, `->` for implication).
 
 ## 5. Remediation Loop
 

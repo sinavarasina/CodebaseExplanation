@@ -40,6 +40,7 @@ For every critical `struct`, `union`, `enum`/tagged union, `class`, GPU buffer b
 - Explicit representation modifiers (`#[repr(C)]`, `#[repr(Rust)]`, `#[repr(packed)]`, `#[repr(align(N))]`, `extern struct`, `packed struct`, `__attribute__((packed/aligned))`, `#pragma pack`, `alignas(N)`, `[StructLayout(LayoutKind.Explicit)]`, `layout(std430)`).
 - Per-field **hex & decimal offset**, **size**, **alignment**, and **explicit internal padding** (`[PAD: N B]`).
 - **Tail padding**, **total `sizeof`**, **total `alignof`**, hidden metadata (`vptr`, discriminant tag, fat pointer `(ptr, len/vtable)`, GC/object header), and **cache-line footprint** (e.g., 64B cache lines and false-sharing boundaries).
+- **Notation Fidelity (Global — SKILL.md §2.7)**: All computed quantities — offset arithmetic, padding sums, alignment derivations, cache-line indices, capacity formulas — are typeset as true math (LaTeX `$...$` per `references/latex-integration.md` Section 3; e.g., `$\texttt{sizeof}(\texttt{S}) = 24\,\text{bytes}$`, `$\text{align}(f) = 2^k$`). Zero ASCII pseudo-math in tables or prose; hex addresses and field names stay in `code` spans.
 
 | Offset (Hex) | Offset (Dec) | Field / Padding | Type | Size (B) | Align (B) | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |

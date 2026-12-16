@@ -43,3 +43,5 @@ For each `INC-xx`:
 - **Observed Evidence**: Exact symbols, hex offsets, flags, or control paths in conflict.
 - **Technical Mechanism & Impact**: Concrete failure mode.
 - **Verification Basis**: State whether proven statically from code/ABI rules or conditional on specific compiler/target flags.
+
+All evidence and mechanism statements obey the global notation invariant (SKILL.md §2.7): derived mathematical expressions (offset arithmetic, alignment formulas, bounds, sizes) are typeset as LaTeX math (`$...$` per `references/latex-integration.md` Section 3) — never ASCII pseudo-math (`base + 0x10 * n` as prose math ❌, `$\texttt{base} + 16n$` ✅). Hex addresses/offsets remain in `code` spans.
