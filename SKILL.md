@@ -1,5 +1,5 @@
 ---
-name: CodebaseExplaination
+name: codebase-explaination
 description: Publication-grade codebase comprehension, low-level systems analysis, and scientific UML 2.5.1 Codemap skill. Produces validated, sharp black-and-white multi-level diagrams (Level 0 system context down to Level N function/block, memory layout, and address maps) via Draw.io, Mermaid, or TikZ/LaTeX, with KaTeX-compatible LaTeX math notation for ABI/address arithmetic, analyzes ABI memory structures and compiler optimizations across all low-level languages, emits an Inconsistency Detection Report, and enforces zero-skip code explanation with verified references. Use when explaining codebases, reverse-engineering systems or kernels, generating UML codemaps, inspecting memory/ABI layouts, auditing inconsistencies, or walking through code line by line.
 version: 2.1.0
 license: MIT
