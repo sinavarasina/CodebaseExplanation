@@ -97,7 +97,26 @@ class Segment:
 
 
 def normalize_color(value: str) -> str:
-    return re.sub(r"\s+", "", value.strip().lower())
+    norm = value.strip().lower().replace("!important", "")
+    # Normalize modern space-separated rgb()/rgba() syntax to comma form before
+    # the generic whitespace strip would fuse the numbers together; percentage
+    # components (e.g. alpha 100%) are converted to their 0-1 decimal form.
+    def _rgb_norm(m: "re.Match[str]") -> str:
+        parts = re.findall(r"[0-9.]+%?", m.group(0))
+        nums = []
+        for p in parts:
+            if p.endswith("%"):
+                f = float(p[:-1]) / 100.0
+                nums.append(str(int(f)) if f == int(f) else str(f))
+            else:
+                nums.append(p)
+        if len(nums) == 3:
+            return "rgb(" + ",".join(nums) + ")"
+        if len(nums) == 4:
+            return "rgba(" + ",".join(nums) + ")"
+        return m.group(0)
+    norm = re.sub(r"rgba?\([^)]*\)", _rgb_norm, norm)
+    return re.sub(r"\s+", "", norm)
 
 
 def is_monochrome_color(value: str) -> bool:
@@ -130,6 +149,38 @@ def boxes_overlap_strict(a: Box, b: Box, eps: float = 1.0) -> bool:
     ox = min(a.x2, b.x2) - max(a.x1, b.x1)
     oy = min(a.y2, b.y2) - max(a.y1, b.y1)
     return ox > eps and oy > eps
+
+
+def boxes_clearance_violation(a: Box, b: Box, min_gap: float = 24.0, eps: float = 1.0) -> bool:
+    """True when sibling boxes neither overlap, enclose, nor touch, but sit closer
+    than min_gap. Separation is the Euclidean distance between the nearest box
+    corners/sides; exactly touching boxes (shared edge, e.g. memory grid cells) are exempt."""
+    if a.contains(b) or b.contains(a):
+        return False
+    ox = min(a.x2, b.x2) - max(a.x1, b.x1)
+    oy = min(a.y2, b.y2) - max(a.y1, b.y1)
+    if ox > eps and oy > eps:
+        return False  # actual overlap is reported by boxes_overlap_strict
+    gap_x = max(0.0, -ox)
+    gap_y = max(0.0, -oy)
+    gap = math.hypot(gap_x, gap_y)
+    return eps < gap < min_gap
+
+
+ASCII_MATH_PATTERNS = [
+    (re.compile(r"<[ \t]*="), "ASCII '<='"),
+    (re.compile(r">[ \t]*="), "ASCII '>='"),
+    (re.compile(r"\d+[ \t]*\^[ \t]*[A-Za-z0-9]+"), "ASCII caret exponent"),
+]
+
+
+def label_ascii_math(text: str) -> Optional[str]:
+    """Return the first ASCII pseudo-math violation found in a diagram label."""
+    for pattern, name in ASCII_MATH_PATTERNS:
+        m = pattern.search(text)
+        if m:
+            return f"{name} '{m.group(0)}'"
+    return None
 
 
 def segment_intersects_box_interior(seg: Segment, box: Box, inset: float = 2.0) -> bool:
@@ -234,6 +285,13 @@ def parse_drawio(path: Path) -> Tuple[List[Box], List[Segment], List[str]]:
                 issues.append(f"NON_MONOCHROME cell={cid} {k}={v}")
             if k == "shadow" and v == "1":
                 issues.append(f"FORBIDDEN_SHADOW cell={cid}")
+        if re.search(r"(^|;)shape=note(;|$)", cell.attrib.get("style", "")):
+            issues.append(f"FORBIDDEN_NOTE_BOX cell={cid}")
+        value = cell.attrib.get("value", "")
+        if value:
+            violation = label_ascii_math(value)
+            if violation:
+                issues.append(f"ASCII_MATH cell={cid} {violation}")
 
         geom = cell.find("mxGeometry")
         if geom is None:
@@ -298,15 +356,18 @@ def parse_svg_transform(transform: str) -> Tuple[float, float]:
     return tx, ty
 
 
-def parse_svg_path_points(d: str, tx: float, ty: float) -> List[Tuple[float, float]]:
-    tokens = re.findall(r"[MmLlHhVvZz]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", d)
+def parse_svg_path_points(d: str, tx: float, ty: float) -> Tuple[List[Tuple[float, float]], int]:
+    tokens = re.findall(r"[MmLlHhVvZzCcQqSsAaTt]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", d)
     pts: List[Tuple[float, float]] = []
+    skipped = 0
     idx = 0
     cmd = ""
     cx, cy = 0.0, 0.0
     while idx < len(tokens):
         tok = tokens[idx]
-        if re.match(r"^[MmLlHhVvZz]$", tok):
+        if re.match(r"^[MmLlHhVvZzCcQqSsAaTt]$", tok):
+            if re.match(r"^[CcQqSsAaTt]$", tok):
+                skipped += 1
             cmd = tok
             idx += 1
             if cmd in ("Z", "z"):
@@ -342,7 +403,24 @@ def parse_svg_path_points(d: str, tx: float, ty: float) -> List[Tuple[float, flo
             idx += 1
         else:
             idx += 1
-    return pts
+    return pts, skipped
+
+
+def parse_svg_style_blocks(root: ET.Element, issues: List[str]) -> None:
+    """Check <style> block declarations (e.g. Mermaid's class-based CSS) for non-monochrome colors."""
+    def strip_ns(tag: str) -> str:
+        return tag.split("}", 1)[-1].lower()
+    for elem in root.iter():
+        if strip_ns(elem.tag) != "style" or not (elem.text or "").strip():
+            continue
+        for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", elem.text):
+            for decl in body.split(";"):
+                if ":" not in decl:
+                    continue
+                prop, val = decl.split(":", 1)
+                prop = prop.strip().lower()
+                if prop in COLOR_KEYS and not is_monochrome_color(val):
+                    issues.append(f"NON_MONOCHROME css selector={sel.strip()[:40]} {prop}={val.strip()}")
 
 
 def parse_svg(path: Path) -> Tuple[List[Box], List[Segment], List[str]]:
@@ -350,13 +428,17 @@ def parse_svg(path: Path) -> Tuple[List[Box], List[Segment], List[str]]:
     tree = ET.parse(path)
     root = tree.getroot()
 
+    parse_svg_style_blocks(root, issues)
+
     boxes: List[Box] = []
     segments: List[Segment] = []
+    skipped_curves = 0
 
     def strip_ns(tag: str) -> str:
         return tag.split("}", 1)[-1].lower()
 
     def walk(elem: ET.Element, tx: float, ty: float, idx_counter: List[int]) -> None:
+        nonlocal skipped_curves
         tag = strip_ns(elem.tag)
         if tag in ("defs", "marker", "lineargradient", "radialgradient", "filter"):
             if tag in ("lineargradient", "radialgradient"):
@@ -412,11 +494,19 @@ def parse_svg(path: Path) -> Tuple[List[Box], List[Segment], List[str]]:
             stroke = elem.attrib.get("stroke") or style_map.get("stroke", "")
             fill = elem.attrib.get("fill") or style_map.get("fill", "")
             if normalize_color(stroke) not in ("", "none", "transparent") and normalize_color(fill) in ("", "none", "transparent"):
-                pts = parse_svg_path_points(elem.attrib.get("d", ""), ntx, nty)
+                pts, skipped = parse_svg_path_points(elem.attrib.get("d", ""), ntx, nty)
+                skipped_curves += skipped
                 idx_counter[0] += 1
                 for i in range(len(pts) - 1):
                     if math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) > 2.0:
                         segments.append(Segment(eid, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]))
+
+        elif tag == "text" or tag == "tspan":
+            for label in ((elem.text or "").strip(), (elem.tail or "").strip()):
+                if label:
+                    violation = label_ascii_math(label)
+                    if violation:
+                        issues.append(f"ASCII_MATH elem={eid} {violation}")
 
         for child in elem:
             walk(child, ntx, nty, idx_counter)
@@ -428,17 +518,50 @@ def parse_svg(path: Path) -> Tuple[List[Box], List[Segment], List[str]]:
         max_area = max(b.area for b in boxes)
         boxes = [b for b in boxes if not (b.area == max_area and all(b.contains(o) for o in boxes if o != b))]
 
+    if skipped_curves:
+        issues.append(f"WARN: SKIPPED_CURVES {skipped_curves} (curve commands not geometrically verified; inspect visually)")
+
     return boxes, segments, issues
+
+
+def parallel_edges_too_close(
+    a: Segment, b: Segment, min_sep: float = 16.0, pos_tol: float = 1.5, min_overlap: float = 3.0
+) -> bool:
+    """True when two same-orientation edges with overlapping spans run closer than min_sep
+    (distinct from the exact-collinear overlap case, which is reported separately)."""
+    # Horizontal parallel edges
+    a_horiz = abs(a.y1 - a.y2) <= pos_tol and abs(a.x2 - a.x1) > min_overlap
+    b_horiz = abs(b.y1 - b.y2) <= pos_tol and abs(b.x2 - b.x1) > min_overlap
+    if a_horiz and b_horiz:
+        sep = abs(a.y1 - b.y1)
+        if pos_tol < sep < min_sep:
+            ov = min(max(a.x1, a.x2), max(b.x1, b.x2)) - max(min(a.x1, a.x2), min(b.x1, b.x2))
+            if ov >= min_overlap:
+                return True
+    # Vertical parallel edges
+    a_vert = abs(a.x1 - a.x2) <= pos_tol and abs(a.y2 - a.y1) > min_overlap
+    b_vert = abs(b.x1 - b.x2) <= pos_tol and abs(b.y2 - b.y1) > min_overlap
+    if a_vert and b_vert:
+        sep = abs(a.x1 - b.x1)
+        if pos_tol < sep < min_sep:
+            ov = min(max(a.y1, a.y2), max(b.y1, b.y2)) - max(min(a.y1, a.y2), min(b.y1, b.y2))
+            if ov >= min_overlap:
+                return True
+    return False
 
 
 def validate_geometry(boxes: Sequence[Box], segments: Sequence[Segment]) -> List[str]:
     issues: List[str] = []
 
-    # 1. Box-to-box overlap
+    # 1. Box-to-box overlap and 24px sibling clearance
     for i in range(len(boxes)):
         for j in range(i + 1, len(boxes)):
             if boxes_overlap_strict(boxes[i], boxes[j]):
                 issues.append(f"OVERLAP_BOX {boxes[i].node_id} <-> {boxes[j].node_id}")
+            elif boxes_clearance_violation(boxes[i], boxes[j]):
+                issues.append(
+                    f"CLEARANCE_BOX {boxes[i].node_id} <-> {boxes[j].node_id} (< 24px gap)"
+                )
 
     # 2. Edge-through-box intersection
     for seg in segments:
@@ -460,7 +583,7 @@ def validate_geometry(boxes: Sequence[Box], segments: Sequence[Segment]) -> List
                     f"seg=({seg.x1:.0f},{seg.y1:.0f})->({seg.x2:.0f},{seg.y2:.0f})"
                 )
 
-    # 3. Collinear same-direction overlapping edges
+    # 3. Collinear same-direction overlapping edges, plus 16px parallel-edge separation
     reported_pairs = set()
     for i in range(len(segments)):
         for j in range(i + 1, len(segments)):
@@ -473,6 +596,9 @@ def validate_geometry(boxes: Sequence[Box], segments: Sequence[Segment]) -> List
             if same_direction_collinear_overlap(a, b):
                 reported_pairs.add(pair)
                 issues.append(f"OVERLAP_EDGE {pair[0]} <-> {pair[1]}")
+            elif parallel_edges_too_close(a, b):
+                reported_pairs.add(pair)
+                issues.append(f"CLEARANCE_EDGE {pair[0]} <-> {pair[1]} (< 16px separation)")
 
     return issues
 
@@ -501,9 +627,15 @@ def main(argv: Sequence[str]) -> int:
             print(f"FAIL: {fpath} (FILE_NOT_FOUND)")
             overall_rc = 1
             continue
-        issues = validate_file(fpath)
+        issues, warnings = [], []
+        for raw in validate_file(fpath):
+            (warnings if raw.startswith("WARN:") else issues).append(raw)
         if not issues:
             print(f"PASS: {fpath}")
+            for warn in warnings[:5]:
+                print(f"  WARN: {warn.removeprefix('WARN: ')}")
+            if len(warnings) > 5:
+                print(f"  ... ({len(warnings) - 5} more warnings)")
         else:
             overall_rc = 1
             print(f"FAIL: {fpath} ({len(issues)} issues)")
@@ -511,6 +643,10 @@ def main(argv: Sequence[str]) -> int:
                 print(f"  - {issue}")
             if len(issues) > 30:
                 print(f"  - ... ({len(issues) - 30} more)")
+            for warn in warnings[:5]:
+                print(f"  WARN: {warn.removeprefix('WARN: ')}")
+            if len(warnings) > 5:
+                print(f"  ... ({len(warnings) - 5} more warnings)")
     return overall_rc
 
 

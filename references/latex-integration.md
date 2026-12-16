@@ -5,7 +5,7 @@ Load this reference before using LaTeX math notation in Markdown or authoring Ti
 ## 1. Scope and Precedence
 
 - **LaTeX math notation** is permitted wherever Markdown prose is already permitted (walkthroughs, ABI analyses, Inconsistency Reports). It never replaces prose rules; it formalizes sizes, offsets, address arithmetic, and complexity/formula expressions.
-- **TikZ diagrams** are a third diagram backend alongside Draw.io and Mermaid, and are **fully subordinate to `references/diagram-pipeline.md`**: its monochrome configuration rules (Section 2), rendering and export requirements (Section 3), automated + visual validation gate (Section 4), and remediation loop (Section 5) apply to every TikZ artifact without exception. This file only adds LaTeX-specific constraints; it never relaxes `diagram-pipeline.md`.
+- **TikZ diagrams** are a third diagram backend alongside Draw.io and Mermaid, and are **fully subordinate to `references/diagram-pipeline.md`**: its monochrome configuration rules (Section 2), automated + visual validation gate (Section 4), and remediation loop (Section 5) apply to every TikZ artifact without exception. TikZ-specific rendering and export commands are defined in Section 4.2 below. This file only adds LaTeX-specific constraints; it never relaxes `diagram-pipeline.md`.
 - **Backend precedence for diagrams**: Draw.io > Mermaid (`elk`) > TikZ. Use TikZ only when (a) the diagram is math-centric (formulas, bitfield arithmetic, or address equations inside nodes), or (b) `drawio`/`mmdc` are unavailable while the LaTeX toolchain is available.
 - If no toolchain is installed, report the missing tool explicitly rather than emitting unvalidated output — identical to the diagram pipeline rule.
 

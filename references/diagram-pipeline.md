@@ -99,14 +99,16 @@ python3 scripts/validate_diagram.py diagram.drawio
 
 Then visually inspect the rendered `.png` against all 8 zero-tolerance criteria:
 
-1. **No Same-Direction Overlapping Lines**: Parallel edges maintain visible separation (`>= 12px`–`16px`).
+1. **No Same-Direction Overlapping Lines**: Parallel edges maintain visible separation (`>= 16px`, consistent with §2.2 corridor separation).
 2. **No Overlapping Boxes**: Zero sibling bounding-box intersections (`>= 24px` clearance); containers enclose children cleanly.
 3. **No Lines Crossing Over Boxes**: Zero edge paths intersecting any non-endpoint node interior.
 4. **Clear Arrow Directions and UML Types**: Every arrowhead is sharp, correctly oriented, and matches UML 2.5.1 notation.
 5. **No Occluded Elements**: Zero arrowheads, labels, stereotypes, multiplicities, or hex offsets covered by lines or borders.
 6. **Pure Technical Content**: Zero prose explanations, UML Note boxes, or emoticons inside the diagram.
 7. **Strict Monochrome Sharpness**: Strictly `#000000` on `#FFFFFF`, crisp text, zero clipped margins.
-8. **True Notation (Zero ASCII Math, Global — SKILL.md §2.7)**: Every mathematical or formal expression in labels, guards, multiplicities, and offset text uses true notation — KaTeX math where the renderer supports it, otherwise the exact Unicode symbol (`≤`, `⊕`, `×`, `«...»`, `⊆`); zero ASCII pseudo-math (`a*b`, `x <= y`, `2^n`, `->` for implication).
+8. **True Notation (Zero ASCII Math)**: Global invariant `SKILL.md` §2.7 applies. Diagram-label delta: use the exact Unicode symbol (`≤`, `⊕`, `×`, `«...»`, `⊆`) in labels, guards, and multiplicities — diagram renderers do not evaluate KaTeX — and never ASCII approximations (`a*b`, `x <= y`, `2^n`, `->` for implication).
+
+Note on enforcement scope: `scripts/validate_diagram.py` deterministically enforces hard geometric defects (box overlaps, `>= 24px` sibling separation via `CLEARANCE_BOX` — measured as Euclidean distance between nearest box sides/corners, with exactly touching boxes (shared edge, e.g. memory grid cells) exempt, edge-through-box crossings, collinear edge overlaps, `>= 16px` parallel-edge separation via `CLEARANCE_EDGE`), attribute- and CSS-level monochrome, the UML Note box ban (Draw.io `shape=note` via `FORBIDDEN_NOTE_BOX`), and ASCII pseudo-math in labels (Draw.io `value` attributes and SVG `<text>`/`<tspan>` content and tails via `ASCII_MATH`). Sequence-diagram request/return message pairs count as a shared routing channel and must honor the 16px separation. The remaining criteria — 4 (arrowhead types), 5 (occlusion), and 7 (crispness/clipping) — require visual inspection of the rendered `.png`; treat any validator `SKIPPED_CURVES` warning (which counts curve commands) as unverified geometry requiring closer visual inspection.
 
 ## 5. Remediation Loop
 

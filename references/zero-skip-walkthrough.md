@@ -33,10 +33,7 @@ For any unconventional construct (bit hacks, `unsafe` blocks, inline assembly, p
 
 ## 3. Notation Fidelity (Global — SKILL.md §2.7)
 
-Every mathematical or formal expression in walkthrough prose must use true notation, never ASCII approximations:
-- Math via LaTeX/KaTeX (`$...$`): `$O(n \log n)$`, `$2^{32} - 1$`, `$x \leq y$`, `$\texttt{base} + \texttt{offset}$` — never `O(n log n)`, `2^32 - 1`, `x <= y`, `a*b`.
-- Exact source constructs stay inline code (identifiers, hex literals, assembly mnemonics); derived mathematical claims become math.
-- KaTeX-compatible subset and table-escaping rules per `references/latex-integration.md` Section 3.
+The global invariant applies; Markdown walkthrough prose always uses KaTeX `$...$` (never Unicode-bare or ASCII math): `$O(n \log n)$`, `$2^{32} - 1$`, `$x \leq y$` — never `O(n log n)`, `2^32 - 1`, `x <= y`, `a*b`. Exact source constructs stay inline code (identifiers, hex literals, assembly mnemonics); derived mathematical claims become math. KaTeX-subset and table-escaping rules per `references/latex-integration.md` §3.
 
 ## 4. Verified Reference and Citation Policy
 
@@ -50,3 +47,8 @@ Every mathematical or formal expression in walkthrough prose must use true notat
   - Papers still under peer review, unrefereed preprints, or draft manuscripts not yet accepted in a peer-reviewed venue.
   - Informal or unverified web articles (personal blogs, Medium/Dev.to/Substack posts, generic tutorials, Q&A forums, or AI-generated summaries).
 - **Fallback**: If no verified authoritative external source exists, omit external citations and ground the explanation strictly in verified repository code evidence.
+- **Citation Format**: Emit each reference as one of:
+  - Standard/spec: `[Body, "Title", Version/Year](URL-or-DOI)` — e.g., `[OMG, "OMG Unified Modeling Language (OMG UML), v2.5.1", 2017](https://www.omg.org/spec/UML/2.5.1)`.
+  - Paper: `[Author(s), "Title", Venue, Year](DOI)` — venue must be the published, peer-reviewed venue; never "preprint" or "under review".
+  - Repository artifact: `[Repo/Project, Issue/PR/Commit/ADR #id, Date](URL)`.
+  Keep §6 of the companion document to citations actually consulted; zero padding, zero decorative citation lists.
