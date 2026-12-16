@@ -63,7 +63,7 @@ Load this reference before authoring any diagram or architectural viewpoint desc
 
 ## 3. ISO/IEC/IEEE 42010 and IEEE Std 1016 Viewpoint Governance
 
-- **Viewpoint Framing (ISO/IEC/IEEE 42010)**: Pair every diagram in Markdown with: (1) **Viewpoint Name**, (2) **Technical Concerns Addressed**, and (3) **Cross-View Correspondence** (how node IDs/symbols trace to parent Level $k-1$ and child Level $k+1$).
+- **Viewpoint Framing (ISO/IEC/IEEE 42010)**: Pair every diagram in its owning Markdown document (`docs/L<k>/...`) with: (1) **Viewpoint Name**, (2) **Technical Concerns Addressed**, and (3) **Cross-View Correspondence** tracing node IDs/symbols via clickable relative Markdown hyperlinks to parent `L<k-1>` docs, child `L<k+1>` docs, and defining source lines (per `references/markdown-architecture.md`).
 - **Design Entity Attributes (IEEE Std 1016)**: Cover applicable attributes concisely in Markdown for documented subsystems/entities: Identification, Type, Purpose, Dependencies, Interface Contract, Resources (memory/registers/locks), and Processing/Data invariants.
 
 ### Codemap Viewpoint Mapping
@@ -74,5 +74,5 @@ Load this reference before authoring any diagram or architectural viewpoint desc
 | **Code Execution Flow** | Interaction & Algorithm | UML Sequence / Activity / Control-Flow Graph (CFG) | L1, L2, L3..N |
 | **Dependency Graph** | Dependency & Composition | UML Package / Component Dependency Graph | L0, L1, L2, L3 |
 | **Structural Relations** | Structure & Interface | UML Class / Composite Structure / Deployment | L0, L1, L2, L3 |
-| **State & Lifecycle** | State Dynamics | UML State Machine | L1, L2, LN |
-| **Low-Level Memory & Address** | Resource & Hardware Interface | Monochrome Address-Space Map / Struct Byte-Offset Grid / Register Bitfield | L0, L1, L2, LN |
+| **State & Lifecycle** | State Dynamics | UML State Machine | L1, L2, L3..L<N> |
+| **Low-Level Memory & Address** | Resource & Hardware Interface | Monochrome Address-Space Map / Struct Byte-Offset Grid / Register Bitfield | L0, L1, L2, L3..L<N> |

@@ -31,17 +31,19 @@ Cross-check implementation against architecture, target ABI, hardware/OS contrac
 - **`MEDIUM`**: Performance/cache pathology (false sharing), non-fatal contract drift, dead code masking intent, or missing defensive validation.
 - **`LOW`**: Minor documentation-vs-code divergence or non-breaking architectural layering inconsistency.
 
-## 3. Report Format
+## 3. Report Format (`docs/inconsistency-report.md`)
 
-Always emit a summary table followed by concise evidence entries. If zero inconsistencies are found, explicitly list the audit categories checked and state that zero defects were detected.
+Emit the audit report in `docs/inconsistency-report.md` (with its directional `Up` header to `../README.md` per `references/markdown-architecture.md`). Always include a summary table followed by `### INC-xx` evidence subsections (exact heading text guarantees `#inc-xx` anchors for cross-linking from overview, walkthrough, and ABI docs). If zero inconsistencies are found, explicitly list the audit categories checked (with hyperlinks to audited docs/files) and state that zero defects were detected.
 
-| ID | Severity | Category | Location (`file:line`) | Summary of Inconsistency |
+| ID | Severity | Category | Location | Summary of Inconsistency |
 | :--- | :--- | :--- | :--- | :--- |
-| `INC-01` | `CRITICAL` | ABI / Memory | `path/to/file:120` | Exact one-line factual statement |
+| [`INC-01`](#inc-01) | `CRITICAL` | ABI / Memory | [`path/to/file:120`](../../path/to/file#L120) | Exact one-line factual statement |
 
-For each `INC-xx`:
-- **Observed Evidence**: Exact symbols, hex offsets, flags, or control paths in conflict.
+For each `### INC-xx`:
+- **Location**: Clickable relative source hyperlink(s) (`#L<n>` or `#L<start>-L<end>`).
+- **Observed Evidence**: Exact symbols, hex offsets, flags, or control paths in conflict (source-linked).
 - **Technical Mechanism & Impact**: Concrete failure mode.
-- **Verification Basis**: State whether proven statically from code/ABI rules or conditional on specific compiler/target flags.
+- **Verification Basis**: State whether proven statically from code/ABI rules or conditional on specific compiler/target flags (link `[REF-xx](references.md#ref-xx)` when citing an external spec).
+- **Related Analysis**: Relative hyperlink(s) to the owning `L1`/`L2`/`L<N>` doc(s).
 
 All evidence and mechanism statements obey the global notation invariant (SKILL.md §2.7): derived mathematical expressions (offset arithmetic, alignment formulas, bounds, sizes) are typeset as KaTeX math (`$...$` per `references/latex-integration.md` §3), never ASCII pseudo-math. Hex addresses/offsets remain in `code` spans.

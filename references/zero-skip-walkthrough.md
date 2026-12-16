@@ -10,19 +10,19 @@ Load this reference when performing line-by-line, per-function, or non-obvious c
 ## 2. Granularity Modes
 
 ### 2.1 Line-by-Line Analysis
-Walk every executable line in strict sequential order (`L<n>`), stating:
+Walk every executable line in strict sequential order, anchoring each line or contiguous span with a clickable relative source hyperlink (e.g., `` [`src/mm/page.c:42`](../../../../../src/mm/page.c#L42) `` per `references/markdown-architecture.md` §4.1), stating:
 1. Syntactic, runtime, or machine-level operation performed.
 2. Variable, register, or memory state mutation.
 3. Control-flow effect.
 4. Interaction with enclosing invariants.
 
 ### 2.2 Per-Function / Per-Method Analysis
-For every function in scope, document:
-- Exact signature and calling convention/ABI notes (when low-level).
+For every function in scope (placed in the deepest concrete integer level `docs/L<N>/<domain>/<module>/<symbol>.md` — e.g., `L3`, `L4`, `L5`, `L6`, never literal `LN` — per `references/markdown-architecture.md`), document:
+- Definition hyperlink (`[file:start-end](relative/path#Lstart-Lend)`), exact signature, and calling convention/ABI notes (when low-level).
 - Parameter preconditions and return postconditions.
 - Side effects (memory, MMIO, I/O, locks, heap/stack allocations, global state).
 - Error and edge-case handling.
-- Time/space complexity (when non-trivial) and direct callers/callees.
+- Time/space complexity (when non-trivial) and hyperlinked direct callers/callees (linking to sibling `L<N>` docs or source definitions).
 
 ### 2.3 Anomalous, Non-Obvious, or Low-Level Code ("Unusual Code")
 For any unconventional construct (bit hacks, `unsafe` blocks, inline assembly, pointer provenance/aliasing workarounds, memory barriers, intentional fallthrough, macro indirection, magic constants, linker-section attributes, or compiler-bug workarounds), provide all four parts:
@@ -51,4 +51,4 @@ The global invariant applies; Markdown walkthrough prose always uses KaTeX `$...
   - Standard/spec: `[Body, "Title", Version/Year](URL-or-DOI)` — e.g., `[OMG, "OMG Unified Modeling Language (OMG UML), v2.5.1", 2017](https://www.omg.org/spec/UML/2.5.1)`.
   - Paper: `[Author(s), "Title", Venue, Year](DOI)` — venue must be the published, peer-reviewed venue; never "preprint" or "under review".
   - Repository artifact: `[Repo/Project, Issue/PR/Commit/ADR #id, Date](URL)`.
-  Keep §6 of the companion document to citations actually consulted; zero padding, zero decorative citation lists.
+- **Placement & Cross-Linking**: Emit consulted external citations in `docs/references.md` under stable `### REF-xx` headings (each with its verified clickable URL/DOI and `Used In` back-links), and cite them inline as `[REF-xx](relative/path/to/references.md#ref-xx)` per `references/markdown-architecture.md`. Omit `docs/references.md` if no external sources were consulted; zero padding, zero decorative citation lists.

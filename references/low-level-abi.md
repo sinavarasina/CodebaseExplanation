@@ -14,7 +14,7 @@ Apply these rules across **all** low-level and ABI-sensitive languages and artif
 ## 2. Target Architecture and ABI Anchoring (Mandatory First Step)
 
 Never state type sizes, offsets, or calling conventions without anchoring to an explicit target ABI:
-1. Extract build/target metadata from repository files (`Makefile`, `CMakeLists.txt`, `Cargo.toml`, `.cargo/config.toml`, `build.zig`, `meson.build`, `Kconfig`, `.ld` scripts, compiler flags).
+1. Extract build/target metadata from repository files (`Makefile`, `CMakeLists.txt`, `Cargo.toml`, `.cargo/config.toml`, `build.zig`, `meson.build`, `Kconfig`, `.ld` scripts, compiler flags) and link each consulted file via a clickable relative hyperlink.
 2. State explicitly:
    - **ISA & Pointer Width**: e.g., `x86_64` (LP64 / LLP64), `aarch64` (LP64), `riscv32` / `riscv64`, `xtensa-esp32` (ILP32), `wasm32`, `ptx64`.
    - **Endianness**: Little-endian or big-endian (plus wire/device endianness if distinct).
@@ -36,7 +36,7 @@ Never state type sizes, offsets, or calling conventions without anchoring to an 
 
 ### 4.1 Exact Composite Type Layout Table
 
-For every critical `struct`, `union`, `enum`/tagged union, `class`, GPU buffer block, or FFI/wire/MMIO type, compute and report:
+For every critical `struct`, `union`, `enum`/tagged union, `class`, GPU buffer block, or FFI/wire/MMIO type (documented in the leaf numeric level `docs/L<N>/<domain>/<module>/abi-<entity>.md` — e.g., `L3`, `L4`, `L5`, never literal `LN` — per `references/markdown-architecture.md`, with clickable hyperlinks to source declarations, rendered byte-offset diagrams, and any related `INC-xx` findings), compute and report:
 - Explicit representation modifiers (`#[repr(C)]`, `#[repr(Rust)]`, `#[repr(packed)]`, `#[repr(align(N))]`, `extern struct`, `packed struct`, `__attribute__((packed/aligned))`, `#pragma pack`, `alignas(N)`, `[StructLayout(LayoutKind.Explicit)]`, `layout(std430)`).
 - Per-field **hex & decimal offset**, **size**, **alignment**, and **explicit internal padding** (`[PAD: N B]`).
 - **Tail padding**, **total `sizeof`**, **total `alignof`**, hidden metadata (`vptr`, discriminant tag, fat pointer `(ptr, len/vtable)`, GC/object header), and **cache-line footprint** (e.g., 64B cache lines and false-sharing boundaries).
