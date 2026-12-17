@@ -8,10 +8,14 @@ Checks:
    invalid external URLs, broken #heading anchors, or out-of-bounds #L<n>-L<m> ranges.
 4. Zero orphan Markdown documents or orphan rendered diagrams (.png/.svg) unreachable
    from README.md.
-5. Bidirectional hierarchy: every non-root doc has at least one upward navigation link.
+5. Bidirectional hierarchy: every non-root doc has a `> **Up**:` line linking to README.md
+   or a higher level (Related links never satisfy this).
 6. Mandatory hyperlinked references: deepest leaf level (L<N>) docs, ABI docs, and INC-xx
    sections link to source files; REF-xx sections in docs/references.md contain verified clickable URLs.
 7. Concrete integer levels only: rejects literal 'LN' placeholder directories or filenames.
+8. Naming: lowercase hyphenated doc names; diagram names `L<k>[.<m>]-<viewpoint>-<entity>.<ext>`
+   with prefix level equal to the diagrams/L<k>/ folder; each diagram ships source + .svg + .png.
+9. Mode-specific expected files (warnings only).
 
 Outputs ultra-compact PASS/FAIL lines to minimize LLM context token consumption.
 """
@@ -36,6 +40,10 @@ WINDOWS_ABS_RE = re.compile(r"^[A-Za-z]:[\\/]")
 LEVEL_DIR_RE = re.compile(r"^L(\d+)$")
 LITERAL_LN_DIR_RE = re.compile(r"^ln$", re.IGNORECASE)
 LITERAL_LN_FILE_RE = re.compile(r"^ln[._-]", re.IGNORECASE)
+UP_NAV_RE = re.compile(r"^\s*>?\s*\*{0,2}Up:?\*{0,2}\s*:?", re.IGNORECASE)
+DOC_NAME_RE = re.compile(r"^(?:README|[a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
+DIAGRAM_NAME_RE = re.compile(r"^L(\d+)(?:\.\d+)*-[a-z0-9]+(?:-[a-z0-9]+)*\.(drawio|mmd|tex|svg|png)$")
+DIAGRAM_SOURCE_EXTS = (".drawio", ".mmd", ".tex")
 
 
 @dataclass(frozen=True)
@@ -46,13 +54,20 @@ class LinkOccurrence:
 
 
 def _strip_inline_md(text: str) -> str:
-    # Replace inline links [label](url) -> label
+    # Replace inline links/images [label](url) -> label
     text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
-    # Remove inline code backticks and emphasis markers
-    text = text.replace("`", "")
-    text = re.sub(r"[*_~]", "", text)
-    return text.strip()
+    # Code spans keep their literal content; elsewhere drop emphasis markers only
+    # (`*`, `~`, and `_` at word edges), keeping intra-word underscores (snake_case).
+    out: List[str] = []
+    for idx, part in enumerate(re.split(r"(`+[^`]*`+)", text)):
+        if idx % 2 == 1:
+            out.append(part.strip("`"))
+        else:
+            part = re.sub(r"[*~]", "", part)
+            part = re.sub(r"(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])", "", part)
+            out.append(part)
+    return "".join(out).strip()
 
 
 def gfm_slug(heading_text: str) -> str:
@@ -65,13 +80,16 @@ def gfm_slug(heading_text: str) -> str:
     return "".join(out_chars).replace(" ", "-")
 
 
-def parse_markdown(path: Path) -> Tuple[List[LinkOccurrence], Set[str], Dict[str, List[LinkOccurrence]]]:
+def parse_markdown(
+    path: Path,
+) -> Tuple[List[LinkOccurrence], Set[str], Dict[str, List[LinkOccurrence]], List[LinkOccurrence]]:
     """Parse a Markdown file outside fenced code blocks.
 
     Returns:
         links: All link/image occurrences in the document.
         anchors: Set of valid GFM heading slugs and HTML anchor IDs.
         h3_sections: Map of exact ### heading text -> links inside that subsection.
+        up_links: Links on a `**Up**:` navigation line.
     """
     text = path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
@@ -80,6 +98,7 @@ def parse_markdown(path: Path) -> Tuple[List[LinkOccurrence], Set[str], Dict[str
     anchors: Set[str] = set()
     slug_counts: Dict[str, int] = {}
     h3_sections: Dict[str, List[LinkOccurrence]] = {}
+    up_links: List[LinkOccurrence] = []
 
     in_fence = False
     fence_char = ""
@@ -139,10 +158,12 @@ def parse_markdown(path: Path) -> Tuple[List[LinkOccurrence], Set[str], Dict[str
         # Scan inline links/images while skipping standalone inline code spans
         line_links = _scan_inline_links(line, lineno)
         links.extend(line_links)
+        if UP_NAV_RE.match(line) and re.search(r"\bUp\b", line):
+            up_links.extend(line_links)
         if current_h3 is not None:
             h3_sections[current_h3].extend(line_links)
 
-    return links, anchors, h3_sections
+    return links, anchors, h3_sections, up_links
 
 
 def _scan_inline_links(line: str, lineno: int) -> List[LinkOccurrence]:
@@ -355,12 +376,14 @@ def validate_codemap(
     parsed_links: Dict[Path, List[LinkOccurrence]] = {}
     parsed_anchors: Dict[Path, Set[str]] = {}
     parsed_h3: Dict[Path, Dict[str, List[LinkOccurrence]]] = {}
+    parsed_up: Dict[Path, List[LinkOccurrence]] = {}
 
     for md_path in all_md:
-        links, anchors, h3_sections = parse_markdown(md_path)
+        links, anchors, h3_sections, up_links = parse_markdown(md_path)
         parsed_links[md_path] = links
         parsed_anchors[md_path] = anchors
         parsed_h3[md_path] = h3_sections
+        parsed_up[md_path] = up_links
 
     # Validate links and build adjacency graph
     md_edges: Dict[Path, Set[Path]] = {p: set() for p in all_md}
@@ -434,7 +457,7 @@ def validate_codemap(
             if target.is_file() and target.suffix.lower() == ".md":
                 if target not in parsed_anchors:
                     # External markdown outside output-root: parse anchors on demand
-                    _, ext_anchors, _ = parse_markdown(target)
+                    _, ext_anchors, _, _ = parse_markdown(target)
                     parsed_anchors[target] = ext_anchors
                 if frag.lower() not in parsed_anchors[target]:
                     errors.append(
@@ -528,25 +551,80 @@ def validate_codemap(
                 return int(m.group(1))
         return None
 
+    def _is_upward(src: Path, target: Path) -> bool:
+        if target == readme:
+            return True
+        cur_level, tgt_level = _doc_level(src), _doc_level(target)
+        if cur_level is not None and tgt_level is not None:
+            return tgt_level < cur_level
+        return _doc_depth(target) < _doc_depth(src)
+
+    # Only links on the `> **Up**:` navigation line count (Related links never satisfy Up).
     for md_path in docs_md:
-        cur_depth = _doc_depth(md_path)
-        cur_level = _doc_level(md_path)
-        has_up_link = False
-        for target in md_edges.get(md_path, set()):
-            if target == readme:
-                has_up_link = True
-                break
-            tgt_level = _doc_level(target)
-            if cur_level is not None and tgt_level is not None and tgt_level < cur_level:
-                has_up_link = True
-                break
-            if _doc_depth(target) < cur_depth:
-                has_up_link = True
-                break
-        if not has_up_link:
+        up_targets = []
+        for occ in parsed_up.get(md_path, []):
+            raw = occ.raw_target
+            if not raw or raw.startswith(("#", "http://", "https://", "mailto:", "file://", "/")):
+                continue
+            path_part = unquote(raw.partition("#")[0].split("?", 1)[0])
+            up_targets.append((md_path.parent / path_part).resolve())
+        if not up_targets:
             errors.append(
-                f"MISSING_UP_NAV: {_rel_display(md_path, root)} has no upward link to a parent doc or README.md"
+                f"MISSING_UP_NAV: {_rel_display(md_path, root)} has no '> **Up**:' navigation line with links"
             )
+        elif not any(_is_upward(md_path, t) for t in up_targets):
+            errors.append(
+                f"MISSING_UP_NAV: {_rel_display(md_path, root)} '**Up**:' links do not point to README.md or a higher level"
+            )
+
+    # Naming rules: lowercase hyphenated docs; diagram prefix level matches its folder level
+    for md_path in docs_md:
+        if not DOC_NAME_RE.match(md_path.name):
+            errors.append(
+                f"BAD_FILENAME: {_rel_display(md_path, root)} must be lowercase hyphenated (e.g., alloc-page.md)"
+            )
+    if diagrams_dir.is_dir():
+        for item in sorted(diagrams_dir.rglob("*")):
+            if not item.is_file():
+                continue
+            rel = _rel_display(item, root)
+            m = DIAGRAM_NAME_RE.match(item.name)
+            if not m:
+                errors.append(
+                    f"BAD_FILENAME: {rel} must match L<k>[.<m>]-<viewpoint>-<entity>.<drawio|mmd|tex|svg|png>"
+                )
+                continue
+            top = item.resolve().relative_to(diagrams_dir).parts[0]
+            lvl = LEVEL_DIR_RE.match(top)
+            if lvl and lvl.group(1) != m.group(1):
+                errors.append(f"LEVEL_MISMATCH: {rel} prefix L{m.group(1)} sits under diagrams/{top}/")
+        # Every rendered diagram ships as a complete set: source + .svg + .png
+        stems: Dict[Path, Set[str]] = {}
+        for item in diagrams_dir.rglob("*"):
+            if item.is_file():
+                stems.setdefault(item.with_suffix(""), set()).add(item.suffix.lower())
+        for stem, exts in sorted(stems.items()):
+            missing = []
+            if ".svg" not in exts:
+                missing.append(".svg")
+            if ".png" not in exts:
+                missing.append(".png")
+            if not exts & set(DIAGRAM_SOURCE_EXTS):
+                missing.append("source (.drawio/.mmd/.tex)")
+            if missing:
+                errors.append(
+                    f"INCOMPLETE_DIAGRAM_SET: {_rel_display(stem, root)} missing {', '.join(missing)}"
+                )
+
+    # Mode-specific expected files (warnings: content may legitimately be inapplicable)
+    expected: List[str] = []
+    if mode in ("M", "L"):
+        expected.append("docs/inconsistency-report.md")
+    if mode == "L":
+        expected += ["docs/L0/system-context.md", "docs/L1/subsystems.md"]
+    for rel in expected:
+        if not (root / rel).is_file():
+            warnings.append(f"EXPECTED_FILE: {rel} not found for mode {mode}")
 
     # Check mandatory source-code links in deepest concrete leaf level (L<N>) docs and any abi-*.md doc
     if check_sources and docs_dir.is_dir():

@@ -1,118 +1,104 @@
 # Diagram Generation, Rendering, and Validation Pipeline
 
-Load this reference before generating or validating any diagram.
+Load before generating or validating any diagram. Visual rules (colors, stroke weights, fonts, corners, allowed content) are defined only in `uml-standards.md` §1.
 
-## 1. Environment Detection and Tool Selection
-
-Check available rendering tools first:
+## 1. Tool Detection and Selection
 
 ```bash
-command -v drawio || command -v draw.io
-command -v mmdc
-command -v pdflatex || command -v lualatex
-command -v dvisvgm
-command -v python3
+command -v drawio || command -v draw.io      # preferred
+command -v mmdc                              # Mermaid CLI
+command -v pdflatex || command -v lualatex   # TikZ (see latex-integration.md)
 ```
 
-Selection policy:
-- **Draw.io (`drawio` / `draw.io` CLI with `.drawio` XML)**: Preferred for dense graphs, strict orthogonal routing with manual waypoints, exact UML 2.5.1 arrowheads/shapes, and all low-level memory/register bitfield diagrams.
-- **Mermaid (`mmdc` CLI with `.mmd`)**: Acceptable for clean hierarchical, sequence, or state diagrams when `drawio` is unavailable or when Mermaid with `elk` orthogonal layout passes validation with zero defects.
-- **TikZ/LaTeX (`pdflatex` + `dvisvgm`)**: Acceptable only for math-centric diagrams (formulas, bitfield arithmetic, or address equations inside nodes) or when neither `drawio` nor `mmdc` is installed. Follow `references/latex-integration.md` Section 4; TikZ output passes the identical validation gate below.
-- If no applicable CLI is installed, report the missing tool explicitly rather than emitting an unvalidated diagram.
+- **Draw.io (`.drawio`)**: preferred for dense graphs, exact UML shapes and arrowheads, explicit ports and waypoints, and all memory/register bitfield grids.
+- **Mermaid (`.mmd`)**: for clean hierarchical, sequence, or state views when Draw.io is unavailable, or when the result passes validation with zero defects.
+- **TikZ**: only for math-centric diagrams or when neither CLI exists ([latex-integration.md §3](./latex-integration.md)).
+- **None available**: deliver Markdown without diagrams and state which tools were missing (`SKILL.md` §4). Never emit an unvalidated diagram.
 
-## 2. Strict Monochrome Configuration Templates
+## 2. Backend Templates
 
-### 2.1 Mermaid (`.mmd`) Monochrome Directive
+### 2.1 Draw.io
+
+- **File**: save uncompressed XML and set `background="#FFFFFF"` on `<mxGraphModel>`.
+- **Structural vertex**: `rounded=0;html=1;whiteSpace=wrap;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;strokeWidth=1.5;`
+- **Action / state**: same, with `rounded=1;arcSize=12;`
+- **Edge**: `edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000000;fontColor=#000000;strokeWidth=1;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=6;`
+- **UML arrowheads**:
+  - Generalization `endArrow=block;endFill=0;`; Realization adds `dashed=1;`
+  - Composition `startArrow=diamondThin;startFill=1;`; Aggregation `startFill=0;`
+  - Dependency / Return `endArrow=open;endFill=0;dashed=1;`; Async / Control flow `endArrow=open;endFill=0;`
+  - Synchronous call `endArrow=block;endFill=1;`
+- **Separated tracks**: when edges share a face or channel, give each distinct `exitX/exitY/entryX/entryY` ports and explicit `<Array as="points">` waypoints with ≥ 16 px corridor separation. The validator reads ports and waypoints, including those of edges nested in containers.
+
+### 2.2 Mermaid
 
 ```mermaid
 %%{init: {
   "theme": "base",
-  "flowchart": { "curve": "linear", "nodeSpacing": 60, "rankSpacing": 70, "htmlLabels": true },
+  "flowchart": { "curve": "linear", "nodeSpacing": 60, "rankSpacing": 70, "htmlLabels": false },
   "themeVariables": {
-    "primaryColor": "#FFFFFF",
-    "primaryTextColor": "#000000",
-    "primaryBorderColor": "#000000",
-    "lineColor": "#000000",
-    "secondaryColor": "#FFFFFF",
-    "tertiaryColor": "#FFFFFF",
-    "background": "#FFFFFF",
-    "mainBkg": "#FFFFFF",
-    "nodeBorder": "#000000",
-    "clusterBkg": "#FFFFFF",
-    "clusterBorder": "#000000",
-    "titleColor": "#000000",
-    "edgeLabelBackground": "#FFFFFF",
-    "actorBkg": "#FFFFFF",
-    "actorBorder": "#000000",
-    "actorTextColor": "#000000",
-    "signalColor": "#000000",
-    "signalTextColor": "#000000",
-    "labelBoxBkgColor": "#FFFFFF",
-    "labelBoxBorderColor": "#000000",
-    "labelTextColor": "#000000",
-    "stateBkg": "#FFFFFF",
-    "stateLabelColor": "#000000",
-    "transitionColor": "#000000",
-    "transitionLabelColor": "#000000",
-    "fontFamily": "DejaVu Sans, Arial, sans-serif"
+    "primaryColor": "#FFFFFF", "primaryTextColor": "#000000", "primaryBorderColor": "#000000",
+    "lineColor": "#000000", "secondaryColor": "#FFFFFF", "tertiaryColor": "#FFFFFF",
+    "background": "#FFFFFF", "mainBkg": "#FFFFFF", "nodeBorder": "#000000",
+    "clusterBkg": "#FFFFFF", "clusterBorder": "#000000", "titleColor": "#000000",
+    "edgeLabelBackground": "#FFFFFF", "actorBkg": "#FFFFFF", "actorBorder": "#000000",
+    "actorTextColor": "#000000", "signalColor": "#000000", "signalTextColor": "#000000",
+    "labelBoxBkgColor": "#FFFFFF", "labelBoxBorderColor": "#000000", "labelTextColor": "#000000",
+    "stateBkg": "#FFFFFF", "stateLabelColor": "#000000", "transitionColor": "#000000",
+    "transitionLabelColor": "#000000", "fontFamily": "DejaVu Sans, Arial, sans-serif"
   }
 }}%%
 ```
 
-When using `mmdc`, pass `-b white -s 2` and supply a JSON config with `"layout": "elk"` when orthogonal obstacle-avoiding routing is required.
+- `"curve": "linear"` produces straight segments that the validator can measure. Curved edges are reported as `SKIPPED_CURVES`.
+- `"htmlLabels": false` produces SVG `<text>` labels. HTML labels are also checked, but plain text renders consistently.
+- The `elk` layout (`"layout": "elk"` in the config passed with `-c`) requires `@mermaid-js/layout-elk` in Mermaid v11+. Use it when the default layout produces crossings.
 
-### 2.2 Draw.io (`.drawio` XML) Monochrome Style Rules
+## 3. Rendering
 
-- **Structural Vertices**: `fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;strokeWidth=1.5;rounded=0;`
-- **Activity Actions / State Machine States**: `fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;strokeWidth=1.5;rounded=1;arcSize=12;`
-- **Orthogonal Edges**: `edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#000000;fontColor=#000000;strokeWidth=1.2;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=6;`
-- **UML Arrowhead Styles in Draw.io**:
-  - Generalization / Realization: `endArrow=block;endFill=0;` (+ `dashed=1;` for Realization)
-  - Composition / Aggregation: `startArrow=diamondThin;startFill=1;` (Composition) or `startFill=0;` (Aggregation)
-  - Dependency / Async / Return: `endArrow=open;endFill=0;` (+ `dashed=1;` for Dependency/Return)
-  - Synchronous Call: `endArrow=block;endFill=1;`
-- **Non-Overlapping Tracks**: Assign distinct `exitX`, `exitY`, `entryX`, `entryY` anchor ports and explicit `<Array as="points"><mxPoint x="..." y="..."/></Array>` waypoints with at least `16px` corridor separation whenever multiple edges share a face or routing channel.
-
-## 3. Rendering Commands
-
-Export both `.svg` (for geometric validation) and high-DPI `.png` (for visual inspection):
+Export both `.svg` (for the geometric validator) and `.png` at scale ≥ 2 (for visual inspection):
 
 ```bash
-# Draw.io
-drawio --export --format svg --border 20 --output diagram.svg diagram.drawio
-drawio --export --format png --scale 2 --border 20 --output diagram.png diagram.drawio
+# Draw.io: --svg-theme light is required; the default "auto" emits light-dark() dark-mode colors
+drawio --export --format svg --svg-theme light --border 20 --output d.svg d.drawio
+drawio --export --format png --scale 2 --border 20 --output d.png d.drawio
+#   headless Linux: append --no-sandbox, or wrap with xvfb-run -a
 
 # Mermaid
-mmdc -i diagram.mmd -o diagram.svg -b white
-mmdc -i diagram.mmd -o diagram.png -b white -s 2
+mmdc -i d.mmd -o d.svg -b white
+mmdc -i d.mmd -o d.png -b white -s 2
 ```
 
-## 4. Automated and Visual Validation Gate
-
-Run the bundled validator first (saves context tokens by avoiding raw SVG/XML inspection):
+## 4. Validation Gate
 
 ```bash
-python3 scripts/validate_diagram.py diagram.svg
-# Or directly on Draw.io XML:
-python3 scripts/validate_diagram.py diagram.drawio
+python3 <skill-dir>/scripts/validate_diagram.py d.drawio d.svg
 ```
 
-Then visually inspect the rendered `.png` against all 8 zero-tolerance criteria:
+Read only the compact `FAIL` lines. Never read raw SVG or XML into context.
 
-1. **No Same-Direction Overlapping Lines**: Parallel edges maintain visible separation (`>= 16px`, consistent with §2.2 corridor separation).
-2. **No Overlapping Boxes**: Zero sibling bounding-box intersections (`>= 24px` clearance); containers enclose children cleanly.
-3. **No Lines Crossing Over Boxes**: Zero edge paths intersecting any non-endpoint node interior.
-4. **Clear Arrow Directions and UML Types**: Every arrowhead is sharp, correctly oriented, and matches UML 2.5.1 notation.
-5. **No Occluded Elements**: Zero arrowheads, labels, stereotypes, multiplicities, or hex offsets covered by lines or borders.
-6. **Pure Technical Content**: Zero prose explanations, UML Note boxes, or emoticons inside the diagram.
-7. **Strict Monochrome Sharpness**: Strictly `#000000` on `#FFFFFF`, crisp text, zero clipped margins.
-8. **True Notation (Zero ASCII Math)**: Global invariant `SKILL.md` §2.7 applies. Diagram-label delta: use the exact Unicode symbol (`≤`, `⊕`, `×`, `«...»`, `⊆`) in labels, guards, and multiplicities — diagram renderers do not evaluate KaTeX — and never ASCII approximations (`a*b`, `x <= y`, `2^n`, `->` for implication).
+| Code | Meaning |
+| :--- | :--- |
+| `OVERLAP_BOX` / `CLEARANCE_BOX` | Boxes intersect, or are < 24 px apart without touching (touching grid cells are exempt; text-only labels are exempt from clearance only) |
+| `EDGE_CROSSES_BOX` | Edge segment passes through a non-endpoint, non-enclosing box |
+| `OVERLAP_EDGE` / `CLEARANCE_EDGE` | Collinear same-direction overlap, or parallel edges < 16 px apart (sequence request/return pairs count) |
+| `NON_MONOCHROME` | Color outside black/white in attributes, inline style, CSS, Draw.io HTML labels, or `light-dark()` |
+| `FORBIDDEN_NOTE_BOX` / `FORBIDDEN_SHADOW` / `FORBIDDEN_GRADIENT` | Violates I2 or I1 |
+| `ASCII_MATH` | `<=`, `>=`, `!=`, `2^n`, or `<<stereotype>>` in a label (the message gives the Unicode replacement) |
+| `EMPTY_DIAGRAM` / `UNREADABLE_DIAGRAM` | No cells, or a compressed page that failed to inflate |
+| `WARN: SKIPPED_CURVES` / `WARN: NO_GEOMETRY` | Geometry not measurable; inspect the PNG more closely |
 
-Note on enforcement scope: `scripts/validate_diagram.py` deterministically enforces hard geometric defects (box overlaps, `>= 24px` sibling separation via `CLEARANCE_BOX` — measured as Euclidean distance between nearest box sides/corners, with exactly touching boxes (shared edge, e.g. memory grid cells) exempt, edge-through-box crossings, collinear edge overlaps, `>= 16px` parallel-edge separation via `CLEARANCE_EDGE`), attribute- and CSS-level monochrome, the UML Note box ban (Draw.io `shape=note` via `FORBIDDEN_NOTE_BOX`), and ASCII pseudo-math in labels (Draw.io `value` attributes and SVG `<text>`/`<tspan>` content and tails via `ASCII_MATH`). Sequence-diagram request/return message pairs count as a shared routing channel and must honor the 16px separation. The remaining criteria — 4 (arrowhead types), 5 (occlusion), and 7 (crispness/clipping) — require visual inspection of the rendered `.png`; treat any validator `SKIPPED_CURVES` warning (which counts curve commands) as unverified geometry requiring closer visual inspection.
+Supported inputs: compressed and multi-page `.drawio` files (each page validated separately), CSS-class-styled SVG (Mermaid), and all SVG transforms.
+
+Then inspect the PNG for what the script cannot measure:
+
+1. Arrowheads are sharp, correctly oriented, and the correct UML type (`uml-standards.md` §2.3).
+2. No arrowhead, label, stereotype, multiplicity, or hex offset is occluded.
+3. Text is crisp, margins are not clipped, and parallel edges are visibly separated.
+4. The diagram contains no prose and every label uses true notation (I2, I7).
 
 ## 5. Remediation Loop
 
-When any check fails:
-1. Read only the concise failing IDs/coordinates printed by `scripts/validate_diagram.py` or spotted in the `.png`.
-2. Fix layout: increase `nodeSpacing`/`rankSpacing`, flip orientation (`TB` vs `LR`), switch Mermaid to `elk`, migrate to Draw.io XML with explicit ports/waypoints, or split views exceeding ~15–20 nodes into sub-levels (`Level 2a` / `Level 2b`).
-3. Re-render and re-validate until `PASS` with zero visual defects.
+1. Use the failing IDs and coordinates from the validator, or the defect seen in the PNG.
+2. Fix it: increase spacing, flip orientation (`TB` ↔ `LR`), add ports and waypoints, switch Mermaid to `elk`, migrate to Draw.io, or split views over ~15–20 nodes into sub-diagrams (`L2.1`, `L2.2`).
+3. Re-render and re-validate until `PASS` with a clean visual check.

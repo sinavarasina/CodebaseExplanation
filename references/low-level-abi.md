@@ -1,6 +1,6 @@
 # Low-Level Systems, Kernel, OS, Memory Layout, and ABI Analysis
 
-Load this reference whenever analyzing **any** low-level, systems, hardware-adjacent, or ABI-sensitive codebase.
+Load whenever analyzing any low-level, systems, hardware-adjacent, or ABI-sensitive code.
 
 ## 1. Covered Languages and Domains
 
@@ -36,11 +36,11 @@ Never state type sizes, offsets, or calling conventions without anchoring to an 
 
 ### 4.1 Exact Composite Type Layout Table
 
-For every critical `struct`, `union`, `enum`/tagged union, `class`, GPU buffer block, or FFI/wire/MMIO type (documented in the leaf numeric level `docs/L<N>/<domain>/<module>/abi-<entity>.md` — e.g., `L3`, `L4`, `L5`, never literal `LN` — per `references/markdown-architecture.md`, with clickable hyperlinks to source declarations, rendered byte-offset diagrams, and any related `INC-xx` findings), compute and report:
+For every critical `struct`, `union`, `enum`/tagged union, `class`, GPU buffer block, or FFI/wire/MMIO type, write `docs/L<N>/<domain>/<module>/abi-<entity>.md` (`markdown-architecture.md` §5.4). Link the source declarations, the byte-offset diagrams, and related `INC-xx` findings. Begin with one paragraph on why the layout matters, e.g. which boundary it crosses (syscall, DMA, wire, GPU) and what breaks if it changes. Then compute and report:
 - Explicit representation modifiers (`#[repr(C)]`, `#[repr(Rust)]`, `#[repr(packed)]`, `#[repr(align(N))]`, `extern struct`, `packed struct`, `__attribute__((packed/aligned))`, `#pragma pack`, `alignas(N)`, `[StructLayout(LayoutKind.Explicit)]`, `layout(std430)`).
 - Per-field **hex & decimal offset**, **size**, **alignment**, and **explicit internal padding** (`[PAD: N B]`).
 - **Tail padding**, **total `sizeof`**, **total `alignof`**, hidden metadata (`vptr`, discriminant tag, fat pointer `(ptr, len/vtable)`, GC/object header), and **cache-line footprint** (e.g., 64B cache lines and false-sharing boundaries).
-- **Notation Fidelity (Global — SKILL.md §2.7)**: The global invariant applies; all computed quantities — offset arithmetic, padding sums, alignment derivations, cache-line indices, capacity formulas — are typeset as KaTeX math (`$...$` per `references/latex-integration.md` §3; e.g., `$\texttt{sizeof}(\texttt{S}) = 24\,\text{bytes}$`, `$\text{align}(f) = 2^k$`). Hex addresses and field names stay in `code` spans.
+- **Derivation (I7)**: show how each offset and padding value follows from the alignment rules, as KaTeX (e.g., `$\texttt{sizeof}(\texttt{S}) = 24\,\text{bytes}$`). This lets the reader reproduce the layout instead of just reading it. Hex addresses and field names stay in code spans.
 
 | Offset (Hex) | Offset (Dec) | Field / Padding | Type | Size (B) | Align (B) | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
