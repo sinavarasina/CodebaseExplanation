@@ -1,17 +1,25 @@
-# Embedded Diagramming and Architecture Standards
+# Diagramming and Architecture Standards
 
-Load this reference before authoring any diagram or architectural viewpoint description. It embeds the mandatory rules of **OMG UML 2.5.1 (ISO/IEC 19505-2)**, **ISO/IEC/IEEE 42010**, and **IEEE Std 1016**.
+Load before authoring any diagram or viewpoint description. Embeds the mandatory rules of **OMG UML 2.5.1 (ISO/IEC 19505-2)**, **ISO/IEC/IEEE 42010**, and **IEEE Std 1016**. This section is the single source of the visual rules for every backend (Draw.io, Mermaid, TikZ).
 
-## 1. Strict Monochrome Visual Specification
+## 1. Monochrome Visual Specification (I1, I2)
 
-- **Ink / Strokes / Text**: Pure black (`#000000`) only.
-- **Canvas / Node Fills**: Pure white (`#FFFFFF`) only.
-- **Forbidden Visuals**: Zero hue colors, zero grayscale background fills that reduce print contrast, zero gradients, zero drop shadows, zero decorative icons, zero emoticons.
-- **Semantic Differentiation**: Encode meaning strictly via line style (solid, dashed, dotted), stroke weight (`1px` standard edges, `1.5px` classifier borders, `2px` system/privilege boundaries), UML stereotypes (`«...»`), and standard UML geometry.
-- **Typography**: Sans-serif (`DejaVu Sans`, `Liberation Sans`, `Helvetica`, `Arial`) for identifiers and labels; monospace (`DejaVu Sans Mono`, `Liberation Mono`) for hex addresses, byte offsets, bit ranges, and code signatures. Minimum effective size: `10pt`–`12pt` at 100% scale.
-- **Corners**: Sharp right angles (`rounded=0`) for all structural elements (Class, Struct, Package, Component, Deployment Node, Lifeline, Memory Block). Rounded rectangles strictly where required by UML 2.5.1 (Activity Actions and State Machine States).
-- **Pure Technical Content**: Allowed inside diagrams: symbol names, signatures, types, stereotypes (`«...»`), visibilities (`+`, `-`, `#`, `~`), multiplicities (`0..1`, `1..*`), guards (`[cond]`), hex addresses, byte offsets, and 1–3 word UML labels. Strictly forbidden: UML Note boxes of any kind (narrative, keyword-only, or otherwise), multi-sentence explanations, tutorial hints, or legends with paragraphs.
-- **Notation Fidelity (Global — SKILL.md §2.7)**: The global invariant applies. Diagram delta: exact UML 2.5.1 constructs (`«...»`, `[guard]`, `0..1`) and exact Unicode math symbols (`≤`, `⊕`, `×`) inside diagrams; LaTeX/KaTeX math in all Markdown viewpoint prose per `references/latex-integration.md`. Zero ASCII approximations (`<=`, `xor`, `*` for multiplication, `<-` for mapping).
+- **Ink / strokes / text**: `#000000` only. **Canvas / fills**: `#FFFFFF` only (set an explicit white background; never rely on transparency, which turns unreadable in dark viewers).
+- **Forbidden**: hue colors, grayscale fills, gradients, shadows, decorative icons, emoticons.
+- **Semantic differentiation** only via line style (solid, dashed, dotted), stroke weight, UML stereotypes (`«...»`), and standard UML geometry.
+- **Stroke weights** (the backend equivalents below are the only values to use):
+
+  | Element | Weight | Draw.io `strokeWidth` | TikZ `line width` |
+  | :--- | :--- | :--- | :--- |
+  | Edges / connectors | 1 px | `1` | `0.75pt` |
+  | Classifier / node borders | 1.5 px | `1.5` | `1.1pt` |
+  | System / privilege boundaries | 2 px | `2` | `1.5pt` |
+  | Fork / join bars | ≥ 4 px | `4` | `3pt` |
+
+- **Typography**: sans-serif (`DejaVu Sans`, `Liberation Sans`, `Helvetica`, `Arial`) for identifiers and labels; monospace (`DejaVu Sans Mono`, `Liberation Mono`) for hex addresses, offsets, bit ranges, and signatures. Effective size `10pt`–`12pt` at 100% scale.
+- **Corners**: sharp (`rounded=0`) for Class, Struct, Package, Component, Node, Lifeline, and Memory Block. Rounded only where UML 2.5.1 requires it (Activity Actions, State Machine States).
+- **Allowed content**: symbol names, signatures, types, stereotypes, visibilities (`+ - # ~`), multiplicities (`0..1`, `1..*`), guards (`[cond]`), hex addresses, byte offsets, and 1–3 word labels. **Forbidden**: UML Note boxes of any kind, sentences, tutorial hints, and paragraph legends.
+- **Notation**: exact UML constructs and Unicode math symbols in labels (`≤`, `≠`, `⊕`, `×`, `«…»`), per I7.
 
 ## 2. OMG UML 2.5.1 (ISO/IEC 19505-2) Core Notation
 
@@ -33,7 +41,7 @@ Load this reference before authoring any diagram or architectural viewpoint desc
   - Flow final node: hollow circle with internal `X`.
   - Action node: rounded rectangle with concise symbol/action label.
   - Decision / Merge: hollow diamond; all outgoing decision edges must carry mutually exclusive `[guard]` conditions.
-  - Fork / Join: thick solid black bar (`>= 4px`) for parallel concurrency splits/joins.
+  - Fork / Join: thick solid black bar (stroke weight per §1) for parallel concurrency splits/joins.
   - Partitions / Swimlanes: solid horizontal or vertical divisions naming actor, thread, CPU privilege ring, or subsystem.
 - **Sequence Diagram**:
   - Lifeline: rectangle header (`instance : Type`) above a vertical dashed line.
@@ -63,8 +71,7 @@ Load this reference before authoring any diagram or architectural viewpoint desc
 
 ## 3. ISO/IEC/IEEE 42010 and IEEE Std 1016 Viewpoint Governance
 
-- **Viewpoint Framing (ISO/IEC/IEEE 42010)**: Pair every diagram in its owning Markdown document (`docs/L<k>/...`) with: (1) **Viewpoint Name**, (2) **Technical Concerns Addressed**, and (3) **Cross-View Correspondence** tracing node IDs/symbols via clickable relative Markdown hyperlinks to parent `L<k-1>` docs, child `L<k+1>` docs, and defining source lines (per `references/markdown-architecture.md`).
-- **Design Entity Attributes (IEEE Std 1016)**: Cover applicable attributes concisely in Markdown for documented subsystems/entities: Identification, Type, Purpose, Dependencies, Interface Contract, Resources (memory/registers/locks), and Processing/Data invariants.
+- **Viewpoint Framing (ISO/IEC/IEEE 42010)** and **Design Entity Attributes (IEEE Std 1016)**: required in the owning Markdown doc as specified in `markdown-architecture.md` §3.1.
 
 ### Codemap Viewpoint Mapping
 

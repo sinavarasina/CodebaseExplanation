@@ -1,6 +1,6 @@
 # Inconsistency Detection Audit Protocol
 
-Load this reference in Mode M, Mode L, or whenever inconsistencies surface during Mode S analysis.
+Load in Mode L (default) and Mode M, and in Mode S/Inline whenever an inconsistency surfaces.
 
 ## 1. Mandatory Audit Categories
 
@@ -33,7 +33,7 @@ Cross-check implementation against architecture, target ABI, hardware/OS contrac
 
 ## 3. Report Format (`docs/inconsistency-report.md`)
 
-Emit the audit report in `docs/inconsistency-report.md` (with its directional `Up` header to `../README.md` per `references/markdown-architecture.md`). Always include a summary table followed by `### INC-xx` evidence subsections (exact heading text guarantees `#inc-xx` anchors for cross-linking from overview, walkthrough, and ABI docs). If zero inconsistencies are found, explicitly list the audit categories checked (with hyperlinks to audited docs/files) and state that zero defects were detected.
+Emit the report in `docs/inconsistency-report.md` with `> **Up**: [Codemap Root](../README.md)`. Always include a summary table followed by `### INC-xx` evidence subsections (exact heading text guarantees `#inc-xx` anchors for cross-linking from overview, walkthrough, and ABI docs). If zero inconsistencies are found, explicitly list the audit categories checked (with hyperlinks to audited docs/files) and state that zero defects were detected.
 
 | ID | Severity | Category | Location | Summary of Inconsistency |
 | :--- | :--- | :--- | :--- | :--- |
@@ -46,4 +46,4 @@ For each `### INC-xx`:
 - **Verification Basis**: State whether proven statically from code/ABI rules or conditional on specific compiler/target flags (link `[REF-xx](references.md#ref-xx)` when citing an external spec).
 - **Related Analysis**: Relative hyperlink(s) to the owning `L1`/`L2`/`L<N>` doc(s).
 
-All evidence and mechanism statements obey the global notation invariant (SKILL.md §2.7): derived mathematical expressions (offset arithmetic, alignment formulas, bounds, sizes) are typeset as KaTeX math (`$...$` per `references/latex-integration.md` §3), never ASCII pseudo-math. Hex addresses/offsets remain in `code` spans.
+Derived expressions (offsets, bounds, sizes) follow I7. Write each finding so a learner understands it: state what the code assumes, what actually happens, and a concrete triggering input or sequence where possible.

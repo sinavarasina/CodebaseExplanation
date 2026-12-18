@@ -1,6 +1,6 @@
 # Zero-Skip Exhaustive Code Walkthrough and Reference Policy
 
-Load this reference when performing line-by-line, per-function, or non-obvious code explanations, or when citing external sources.
+Load when writing line-by-line, per-function, or non-obvious code explanations, or when citing external sources.
 
 ## 1. Zero-Skip Rule
 
@@ -10,14 +10,15 @@ Load this reference when performing line-by-line, per-function, or non-obvious c
 ## 2. Granularity Modes
 
 ### 2.1 Line-by-Line Analysis
-Walk every executable line in strict sequential order, anchoring each line or contiguous span with a clickable relative source hyperlink (e.g., `` [`src/mm/page.c:42`](../../../../../src/mm/page.c#L42) `` per `references/markdown-architecture.md` §4.1), stating:
+Walk every executable line in order, anchoring each line or contiguous span with a relative source link (`` [`src/mm/page.c:42`](../../../../../src/mm/page.c#L42) ``), stating:
 1. Syntactic, runtime, or machine-level operation performed.
 2. Variable, register, or memory state mutation.
 3. Control-flow effect.
 4. Interaction with enclosing invariants.
 
 ### 2.2 Per-Function / Per-Method Analysis
-For every function in scope (placed in the deepest concrete integer level `docs/L<N>/<domain>/<module>/<symbol>.md` — e.g., `L3`, `L4`, `L5`, `L6`, never literal `LN` — per `references/markdown-architecture.md`), document:
+For every function in scope (in `docs/L<N>/<domain>/<module>/<symbol>.md`), document:
+- Purpose: the problem it solves and where it sits in the call flow (linked callers).
 - Definition hyperlink (`[file:start-end](relative/path#Lstart-Lend)`), exact signature, and calling convention/ABI notes (when low-level).
 - Parameter preconditions and return postconditions.
 - Side effects (memory, MMIO, I/O, locks, heap/stack allocations, global state).
@@ -31,9 +32,21 @@ For any unconventional construct (bit hacks, `unsafe` blocks, inline assembly, p
 3. **Preconditions and Invariants**: Exact conditions that must hold for soundness.
 4. **Failure Modes and Evidence Basis**: What breaks if altered or if invariants fail. Explicitly distinguish **verified evidence** (specs, comments, git history, compiler rules) from **inferred rationale** (deduced from static/dynamic analysis).
 
-## 3. Notation Fidelity (Global — SKILL.md §2.7)
+### 2.4 Learning Aids (I4)
 
-The global invariant applies; Markdown walkthrough prose always uses KaTeX `$...$` (never Unicode-bare or ASCII math): `$O(n \log n)$`, `$2^{32} - 1$`, `$x \leq y$` — never `O(n log n)`, `2^32 - 1`, `x <= y`, `a*b`. Exact source constructs stay inline code (identifiers, hex literals, assembly mnemonics); derived mathematical claims become math. KaTeX-subset and table-escaping rules per `references/latex-integration.md` §3.
+- **Worked trace**: follow one concrete input through the function and tabulate the state after each significant step:
+
+  | Step | Line | Condition / Operation | State After |
+  | :--- | :--- | :--- | :--- |
+  | 1 | [`L42`](…#L42) | `n == 0` is false | `i = 0`, `acc = 0` |
+
+  Add a second trace for the most important edge or error path.
+- **Idioms and language features**: on first use, name the idiom or feature (RAII guard, `?` propagation, `goto err` cleanup ladder, double-checked locking, intrusive list) in one sentence and link it to the glossary.
+- **Order of explanation**: purpose → contract → worked trace → line-by-line details → non-obvious constructs (§2.3).
+
+## 3. Notation
+
+Follow I7: `$O(n \log n)$`, `$2^{32} - 1$`, `$x \leq y$`, never `O(n log n)`, `2^32 - 1`, `x <= y`.
 
 ## 4. Verified Reference and Citation Policy
 
